@@ -10,6 +10,53 @@ router = APIRouter(
     tags=["Admin"]
 )
 
+# Hapus Customer
+@router.delete("/hapusCustomer/{idCustomer}")
+def hapus_customer(idCustomer: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc(
+            "hapusCustomer",
+            [idCustomer]
+        )
+
+        return {
+            "status": "success",
+            "message": "Customer berhasil dihapus"
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Customer tidak ditemukan" in str(e):
+                raise HTTPException(
+                    status_code=404,
+                    detail=str(e.msg)
+                )
+
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal menghapus customer"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+            
 # tambahMenu
 @router.post("/tambahMenu")
 def tambah_Menu(menu: MenuRequest):
