@@ -6,6 +6,7 @@ from ..Schema.respons import ApiResponse
 
 from ..Schema.menu import MenuResponse
 from ..Schema.customer import CustomerRequest
+from ..Schema.reservasi import ReservasiRequest
 
 
 router = APIRouter(
@@ -13,6 +14,7 @@ router = APIRouter(
     tags=["Pelanggan"]
 )
 
+#====================================== Customer ======================================
 # Tambah Customer
 @router.post("/tambahCustomer", status_code=201)
 def tambah_customer(customer: CustomerRequest):
@@ -120,6 +122,57 @@ def update_customer(
         if connection is not None and connection.is_connected():
             connection.close()
 
+#====================================== Reservasi ======================================
+# Buat Reservasi
+@router.post("/buatReservasi")
+def buat_reservasi(reservasi: ReservasiRequest):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        hasil = cursor.callproc("buat_Reservasi", [
+            reservasi.idCustomer,
+            reservasi.waktu_mulai,
+            reservasi.waktu_selesai,
+            reservasi.jumlah_orang,
+            0
+        ])
+
+        id_reservasi = hasil[4]
+
+        return {
+            "status": "success",
+            "message": "Reservasi berhasil dibuat",
+            "data": {
+                "idReservasi": id_reservasi
+            }
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Customer tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal membuat reservasi"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#====================================== Menu ======================================
 #Melihat Menu
 @router.get(
     "/lihatmenu",

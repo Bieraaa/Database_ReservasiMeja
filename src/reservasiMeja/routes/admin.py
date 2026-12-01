@@ -10,6 +10,7 @@ router = APIRouter(
     tags=["Admin"]
 )
 
+#====================================== Customer ======================================
 # Hapus Customer
 @router.delete("/hapusCustomer/{idCustomer}")
 def hapus_customer(idCustomer: int):
@@ -56,7 +57,9 @@ def hapus_customer(idCustomer: int):
 
         if connection is not None and connection.is_connected():
             connection.close()
-            
+
+
+#====================================== Menu ======================================
 # tambahMenu
 @router.post("/tambahMenu")
 def tambah_Menu(menu: MenuRequest):
