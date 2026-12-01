@@ -337,13 +337,21 @@ def tambah_Menu(menu: MenuRequest):
             "message": "Menu berhasil ditambahkan"
         }
 
+
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
 
         raise HTTPException(
             status_code=500,
             detail="Gagal menambahkan menu"
         )
+
 
     finally:
         if cursor is not None:
@@ -535,6 +543,7 @@ def lihat_orderan():
             connection.close()
 
 
+
 #====================================== Pembayaran ======================================
 
 # Buat Tagihan (Admin)
@@ -562,7 +571,16 @@ def buat_tagihan(tagihan: BuatTagihanRequest):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            raise HTTPException(status_code=400, detail=str(e.msg))
+            if "Reservasi tidak ditemukan" in str(e):
+                raise HTTPException(
+                    status_code=404,
+                    detail=str(e.msg)
+                )
+
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
 
         raise HTTPException(
             status_code=500,
@@ -608,7 +626,16 @@ def proses_pembayaran(
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            raise HTTPException(status_code=400, detail=str(e.msg))
+            if "Pesanan tidak ditemukan" in str(e):
+                raise HTTPException(
+                    status_code=404,
+                    detail=str(e.msg)
+                )
+
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
 
         raise HTTPException(
             status_code=500,
@@ -621,6 +648,7 @@ def proses_pembayaran(
 
         if connection is not None and connection.is_connected():
             connection.close()
+
 
 # Melihat Pembayaran (Admin)
 @router.get("/melihatPembayaran")
