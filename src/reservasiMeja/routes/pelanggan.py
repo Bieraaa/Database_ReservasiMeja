@@ -172,6 +172,43 @@ def buat_reservasi(reservasi: ReservasiRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
+# Melihat Reservasi
+@router.get("/melihatReservasi")
+def melihat_reservasi(namaCustomer: str):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("melihatReservasi", [namaCustomer])
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data reservasi berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data reservasi"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
 #====================================== Menu ======================================
 #Melihat Menu
 @router.get(

@@ -8,3 +8,8 @@ class ReservasiRequest(BaseModel):
     waktu_selesai: datetime
     jumlah_orang: int = Field(gt=0)
 
+class UpdateStatusReservasiRequest(BaseModel):
+    statusBaru: str = Field(
+        min_length=1,
+        max_length=20
+    )
