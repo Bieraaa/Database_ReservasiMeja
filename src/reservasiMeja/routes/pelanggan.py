@@ -2,13 +2,68 @@ from fastapi import APIRouter, HTTPException
 import mysql.connector
 
 from ..database import get_connection
-from ..Schema.menu import MenuResponse
 from ..Schema.respons import ApiResponse
+
+from ..Schema.menu import MenuResponse
+from ..Schema.customer import CustomerRequest
+
 
 router = APIRouter(
     prefix="/pelanggan",
     tags=["Pelanggan"]
 )
+
+# Tambah Customer
+@router.post("/tambahCustomer", status_code=201)
+def tambah_customer(customer: CustomerRequest):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc(
+            "tambah_customer",
+            [
+                customer.nama,
+                customer.nomor_telepon,
+                customer.email
+            ]
+        )
+
+        return {
+            "status": "success",
+            "message": "Customer berhasil ditambahkan"
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Email sudah terdaftar" in str(e):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Email sudah terdaftar"
+                )
+
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal menambahkan customer"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
 
 #Melihat Menu
 @router.get(
