@@ -13,3 +13,8 @@ class UpdateStatusReservasiRequest(BaseModel):
         min_length=1,
         max_length=20
     )
+
+class LihatDaftarMejaRequest(BaseModel):
+    waktu_mulai: datetime
+    waktu_selesai: datetime
+    jumlah_orang: int = Field(gt=0)

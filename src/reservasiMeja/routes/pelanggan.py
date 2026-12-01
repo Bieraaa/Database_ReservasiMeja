@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from datetime import datetime
 import mysql.connector
 
 from ..database import get_connection
@@ -163,6 +164,55 @@ def buat_reservasi(reservasi: ReservasiRequest):
         raise HTTPException(
             status_code=500,
             detail="Gagal membuat reservasi"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+# Lihat Daftar Meja Tersedia
+@router.get("/lihatDaftarMeja")
+def lihat_daftar_meja(
+    waktu_mulai: datetime,
+    waktu_selesai: datetime,
+    jumlah_orang: int = Query(gt=0)
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatDaftarMeja", [
+            waktu_mulai,
+            waktu_selesai,
+            jumlah_orang
+        ])
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Daftar meja tersedia berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil daftar meja"
         )
 
     finally:
