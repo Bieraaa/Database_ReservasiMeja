@@ -6,6 +6,7 @@ from ..database import get_connection
 from ..Schema.menu import MenuRequest, UpdateMenuRequest
 from ..Schema.reservasi import UpdateStatusReservasiRequest
 from ..Schema.meja import MejaRequest
+from ..Schema.pembayaran import ProsesPembayaranRequest, BuatTagihanRequest
 
 
 router = APIRouter(
@@ -524,6 +525,131 @@ def lihat_orderan():
         raise HTTPException(
             status_code=500,
             detail="Gagal mengambil data orderan"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#====================================== Pembayaran ======================================
+#Buat Tagihan
+@router.post("/buatTagihan")
+def buat_tagihan(tagihan: BuatTagihanRequest):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc("buatTagihan", [
+            tagihan.idReservasi,
+            tagihan.metodePembayaran
+        ])
+
+        return {
+            "status": "success",
+            "message": "Tagihan berhasil dibuat",
+            "data": None
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Reservasi tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(status_code=500, detail="Gagal membuat tagihan")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Proses Pembayaran
+@router.put("/prosesPembayaran/{idPembayaran}")
+def proses_pembayaran(
+    idPembayaran: int,
+    data: ProsesPembayaranRequest
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc("prosesPembayaran", [
+            idPembayaran,
+            data.nominalTerverifikasi
+        ])
+
+        return {
+            "status": "success",
+            "message": "Pembayaran berhasil diverifikasi",
+            "data": {
+                "idPembayaran": idPembayaran,
+                "nominalTerverifikasi": data.nominalTerverifikasi
+            }
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Pembayaran tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal memproses pembayaran"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+@router.get("/melihatPembayaran")
+def melihat_pembayaran():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("melihatPembayaran")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data pembayaran berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data pembayaran"
         )
 
     finally:

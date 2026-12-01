@@ -394,3 +394,41 @@ def lihat_orderan():
 
         if connection is not None and connection.is_connected():
             connection.close()
+
+#====================================== Pembayaran ======================================
+@router.get("/melihatPembayaran")
+def melihat_pembayaran():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("melihatPembayaran")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data pembayaran berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data pembayaran"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
