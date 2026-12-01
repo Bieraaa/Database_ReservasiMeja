@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, EmailStr
 
 class CustomerRequest(BaseModel):
     nama: str = Field(
@@ -15,3 +15,8 @@ class CustomerRequest(BaseModel):
         min_length=1,
         max_length=255
     )
+
+class CustomerRequest(BaseModel):
+    nama: str = Field(min_length=1, max_length=255)
+    nomor_telepon: str = Field(min_length=1, max_length=255)
+    email: EmailStr = Field(max_length=255)

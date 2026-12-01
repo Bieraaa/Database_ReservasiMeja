@@ -65,6 +65,61 @@ def tambah_customer(customer: CustomerRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
+#Update Customer
+@router.put("/updateCustomer/{idCustomer}")
+def update_customer(
+    idCustomer: int,
+    customer: CustomerRequest
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc(
+            "updateCustomer",
+            [
+                idCustomer,
+                customer.nama,
+                customer.nomor_telepon,
+                customer.email
+            ]
+        )
+
+        return {
+            "status": "success",
+            "message": "Data customer berhasil diperbarui"
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Customer tidak ditemukan" in str(e):
+                raise HTTPException(
+                    status_code=404,
+                    detail=str(e.msg)
+                )
+
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal memperbarui data customer"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
 #Melihat Menu
 @router.get(
     "/lihatmenu",
