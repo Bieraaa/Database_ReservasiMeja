@@ -534,8 +534,10 @@ def lihat_orderan():
         if connection is not None and connection.is_connected():
             connection.close()
 
+
 #====================================== Pembayaran ======================================
-#Buat Tagihan
+
+# Buat Tagihan (Admin)
 @router.post("/buatTagihan")
 def buat_tagihan(tagihan: BuatTagihanRequest):
     connection = None
@@ -560,12 +562,12 @@ def buat_tagihan(tagihan: BuatTagihanRequest):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Reservasi tidak ditemukan" in str(e):
-                raise HTTPException(status_code=404, detail=str(e.msg))
-
             raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(status_code=500, detail="Gagal membuat tagihan")
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal membuat tagihan"
+        )
 
     finally:
         if cursor is not None:
@@ -574,7 +576,8 @@ def buat_tagihan(tagihan: BuatTagihanRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-#Proses Pembayaran
+
+# Proses Pembayaran (Admin)
 @router.put("/prosesPembayaran/{idPembayaran}")
 def proses_pembayaran(
     idPembayaran: int,
@@ -605,9 +608,6 @@ def proses_pembayaran(
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Pembayaran tidak ditemukan" in str(e):
-                raise HTTPException(status_code=404, detail=str(e.msg))
-
             raise HTTPException(status_code=400, detail=str(e.msg))
 
         raise HTTPException(
@@ -622,6 +622,7 @@ def proses_pembayaran(
         if connection is not None and connection.is_connected():
             connection.close()
 
+# Melihat Pembayaran (Admin)
 @router.get("/melihatPembayaran")
 def melihat_pembayaran():
     connection = None
