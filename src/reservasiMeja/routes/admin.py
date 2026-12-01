@@ -3,7 +3,7 @@ from datetime import datetime
 import mysql.connector
 
 from ..database import get_connection
-from ..Schema.menu import MenuRequest
+from ..Schema.menu import MenuRequest, UpdateMenuRequest
 from ..Schema.reservasi import UpdateStatusReservasiRequest
 from ..Schema.meja import MejaRequest
 
@@ -348,5 +348,147 @@ def tambah_Menu(menu: MenuRequest):
         if cursor is not None:
             cursor.close()
 
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Update Menu
+@router.put("/updateMenu/{idMenu}")
+def update_menu(idMenu: int, menu: UpdateMenuRequest):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc("updateMenu", [
+            idMenu,
+            menu.namaMenu,
+            menu.harga,
+            menu.deskripsi
+        ])
+
+        return {
+            "status": "success",
+            "message": "Menu berhasil diperbarui"
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Menu tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(status_code=500, detail="Gagal memperbarui menu")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Delete Menu
+@router.delete("/hapusMenu/{idMenu}")
+def hapus_menu(idMenu: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.callproc("hapusMenu", [idMenu])
+
+        return {
+            "status": "success",
+            "message": "Menu berhasil dihapus"
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Menu tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(status_code=500, detail="Gagal menghapus menu")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Melihat Menu
+@router.get("/melihatMenu")
+def melihat_menu():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("melihatMenu")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Daftar menu berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(status_code=500, detail="Gagal mengambil daftar menu")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Melihat Menu Terlaris
+@router.get("/lihatMenuTerlaris")
+def lihat_menu_terlaris():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatMenuTerlaris")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data menu terlaris berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data menu terlaris"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
         if connection is not None and connection.is_connected():
             connection.close()
