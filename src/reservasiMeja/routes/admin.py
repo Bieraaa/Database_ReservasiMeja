@@ -340,6 +340,12 @@ def tambah_Menu(menu: MenuRequest):
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
+        if e.sqlstate == "45000":
+            raise HTTPException(
+                status_code=400,
+                detail=str(e.msg)
+            )
+
         raise HTTPException(
             status_code=500,
             detail="Gagal menambahkan menu"
