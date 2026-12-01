@@ -492,3 +492,43 @@ def lihat_menu_terlaris():
             cursor.close()
         if connection is not None and connection.is_connected():
             connection.close()
+
+#====================================== Pesanan ======================================
+
+# Melihat Orderan
+@router.get("/lihatOrderan")
+def lihat_orderan():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatOrderan")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data orderan berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data orderan"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()

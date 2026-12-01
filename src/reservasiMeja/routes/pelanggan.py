@@ -8,6 +8,7 @@ from ..Schema.respons import ApiResponse
 from ..Schema.menu import MenuResponse
 from ..Schema.customer import CustomerRequest
 from ..Schema.reservasi import ReservasiRequest
+from ..Schema.pesanan import BuatPesananRequest
 
 
 router = APIRouter(
@@ -302,3 +303,94 @@ def melihat_menu():
         if connection and connection.is_connected():
             connection.close()
 
+#====================================== Pesanan ======================================
+
+# Buat Pesanan
+@router.post("/buatPesanan")
+def buat_pesanan(pesanan: BuatPesananRequest):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        hasil = cursor.callproc("buat_pesanan", [
+            pesanan.idReservasi,
+            pesanan.idMenu,
+            pesanan.kuantitas,
+            0
+        ])
+
+        id_order = hasil[3]
+
+        return {
+            "status": "success",
+            "message": "Pesanan berhasil dibuat",
+            "data": {
+                "idOrder": id_order
+            }
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "Reservasi tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            if "Menu tidak ditemukan" in str(e):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal membuat pesanan"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+# Melihat Orderan
+@router.get("/lihatOrderan")
+def lihat_orderan():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatOrderan")
+
+        data = []
+
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data orderan berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data orderan"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
