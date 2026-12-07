@@ -13,6 +13,7 @@ class MenuResponse(BaseModel):
         populate_by_name = True
 
 
+
 class MenuRequest(BaseModel):
     namaMenu: str = Field(min_length=1, max_length=20)
     harga: int = Field(gt=0)
@@ -22,4 +23,13 @@ class MenuRequest(BaseModel):
 class UpdateMenuRequest(BaseModel):
     namaMenu: str = Field(min_length=1, max_length=20)
     harga: int = Field(gt=0)
+    namaMenu: str = Field(min_length=1, max_length=20)
+    harga: int = Field(gt=0)
     deskripsi: str = Field(max_length=255)
+
+
+class UpdateMenuRequest(BaseModel):
+    namaMenu: str = Field(min_length=1, max_length=20)
+    harga: int = Field(gt=0)
+    deskripsi: str = Field(max_length=255)
+
