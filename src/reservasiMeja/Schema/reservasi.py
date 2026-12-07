@@ -1,6 +1,6 @@
-from datetime import datetime, model_validator
+from datetime import datetime
 from pydantic import BaseModel, Field
-
+from pydantic import model_validator
 
 class ReservasiRequest(BaseModel):
     idCustomer: int = Field(gt=0)
