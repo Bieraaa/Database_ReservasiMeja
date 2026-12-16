@@ -7,11 +7,9 @@ from ..Schema.customer import CustomerRequest
 from ..Schema.reservasi import ReservasiRequest
 from ..Schema.pesanan import BuatPesananRequest
 
-
 #====================================== Customer ======================================
 # Tambah Customer
 def tambah_customer(customer: CustomerRequest):
-
     connection = None
     cursor = None
 
@@ -19,33 +17,48 @@ def tambah_customer(customer: CustomerRequest):
         connection = get_connection()
         cursor = connection.cursor()
 
-        cursor.callproc(
+        hasil = cursor.callproc(
             "tambah_customer",
             [
                 customer.nama,
                 customer.nomor_telepon,
-                customer.email
+                str(customer.email),
+                0  # Parameter OUT p_idCustomer
             ]
         )
 
+        # Mengambil hasil parameter OUT
+        id_customer = hasil[3]
+
         return {
             "status": "success",
-            "message": "Customer berhasil ditambahkan"
+            "message": "Customer berhasil ditambahkan",
+            "data": {
+                "idCustomer": id_customer,
+                "nama": customer.nama,
+                "nomor_telepon": customer.nomor_telepon,
+                "email": str(customer.email)
+            }
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
-        if e.sqlstate == "45000":
-            if "Email sudah terdaftar" in str(e):
-                raise HTTPException(
-                    status_code=409,
-                    detail="Email sudah terdaftar"
-                )
+        # Email duplikat
+        if e.errno == 1062 or (
+            e.sqlstate == "45000"
+            and "Email sudah terdaftar" in str(e.msg)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Email sudah terdaftar"
+            )
 
+        # Error validasi dari stored procedure
+        if e.sqlstate == "45000":
             raise HTTPException(
                 status_code=400,
-                detail=str(e.msg)
+                detail=e.msg
             )
 
         raise HTTPException(
@@ -114,6 +127,62 @@ def update_customer(
         if connection is not None and connection.is_connected():
             connection.close()
 
+# Lihat Profil Customer
+def lihat_profil_customer(email: str = Query(...)):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc(
+            "lihatProfilCustomer",
+            [email]
+        )
+
+        customer = []
+
+        for result in cursor.stored_results():
+            customer = result.fetchall()
+
+        if not customer:
+            raise HTTPException(
+                status_code=404,
+                detail="Customer tidak ditemukan"
+            )
+
+        return {
+            "status": "success",
+            "message": "Profil customer berhasil ditampilkan",
+            "data": customer[0]
+        }
+
+    except HTTPException:
+        raise
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            raise HTTPException(
+                status_code=400,
+                detail=e.msg
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil profil customer"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+            
 #====================================== Reservasi ======================================
 # Buat Reservasi
 def buat_reservasi(reservasi: ReservasiRequest):

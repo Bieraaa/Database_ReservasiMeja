@@ -55,6 +55,46 @@ def hapus_customer(idCustomer: int):
         if connection is not None and connection.is_connected():
             connection.close()
 
+# Lihat Customer
+def lihat_customer():
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # Memanggil stored procedure
+        cursor.callproc("lihatCustomer")
+
+        # Mengambil hasil SELECT dari stored procedure
+        customers = []
+
+        for result in cursor.stored_results():
+            customers = result.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data customer berhasil ditampilkan",
+            "data": customers
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data customer"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
 #====================================== Reservasi ======================================
 
 # Update Status Reservasi
@@ -177,7 +217,8 @@ def tambah_meja(meja: MejaRequest):
             connection.close()
 
 # Hapus Meja
-def hapus_meja(nomorMeja: str):
+def hapus_meja(idMeja: int):
+
     connection = None
     cursor = None
 
@@ -185,21 +226,24 @@ def hapus_meja(nomorMeja: str):
         connection = get_connection()
         cursor = connection.cursor()
 
-        cursor.callproc("hapusMeja", [nomorMeja])
+        cursor.callproc(
+            "hapusMeja",
+            [idMeja]
+        )
 
         return {
             "status": "success",
-            "message": "Meja berhasil dihapus"
+            "message": f"Meja dengan ID {idMeja} berhasil dihapus"
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Meja tidak ditemukan" in str(e):
-                raise HTTPException(status_code=404, detail=str(e.msg))
-
-            raise HTTPException(status_code=400, detail=str(e.msg))
+            raise HTTPException(
+                status_code=400,
+                detail=e.msg
+            )
 
         raise HTTPException(
             status_code=500,
