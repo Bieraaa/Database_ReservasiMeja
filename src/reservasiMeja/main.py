@@ -3,6 +3,9 @@ from fastapi import FastAPI
 from .routes import admin, pelanggan
 from .Schema.respons import ApiResponse
 from .Schema.menu import MenuResponse
+from fastapi import FastAPI, Depends
+from .routes import admin, pelanggan, auth
+from .security import require_admin
 
 tags_metadata = [
     {
@@ -31,10 +34,10 @@ def home():
     }
 
 #====================================== ADMIN ======================================
+app.post("/admin/login", tags=["Auth"])(auth.login_admin)
 
 # 1. Customer
 app.get("/lihatCustomer", tags=["Admin"])(admin.lihat_customer)
-app.put("/updateCustomer/{idCustomer}", tags=["Admin"])(pelanggan.update_customer)
 app.delete("/hapusCustomer/{idCustomer}", tags=["Admin"])(admin.hapus_customer)
 
 # 2. Reservasi
@@ -65,14 +68,11 @@ app.get("/melihatSemuaPembayaran",tags=["Admin"])(admin.melihat_semua_pembayaran
 # 1. Customer
 app.post("/tambahCustomer", status_code=201, tags=["Pelanggan"])(pelanggan.tambah_customer)
 app.get("/lihatProfilCustomer", tags=["Pelanggan"])(pelanggan.lihat_profil_customer)
+app.put("/updateCustomer/{idCustomer}", tags=["Pelanggan"])(pelanggan.update_customer)
 
 # 2. Melihat informasi meja dan menu
 app.get("/lihatDaftarMeja", tags=["Pelanggan"])(pelanggan.lihat_daftar_meja)
-app.get(
-    "/melihatMenu",
-    response_model=ApiResponse[list[MenuResponse]],
-    tags=["Pelanggan"]
-)(pelanggan.melihat_menu)
+app.get("/melihatMenu",response_model=ApiResponse[list[MenuResponse]],tags=["Pelanggan"])(pelanggan.melihat_menu)
 
 # 3. Reservasi
 app.post("/buatReservasi", tags=["Pelanggan"])(pelanggan.buat_reservasi)

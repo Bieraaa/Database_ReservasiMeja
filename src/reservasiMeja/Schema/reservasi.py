@@ -16,13 +16,11 @@ class ReservasiRequest(BaseModel):
             )
         return self
 
-
 class UpdateStatusReservasiRequest(BaseModel):
     statusBaru: str = Field(
         min_length=1,
         max_length=20
     )
-
 
 class LihatDaftarMejaRequest(BaseModel):
     waktu_mulai: datetime

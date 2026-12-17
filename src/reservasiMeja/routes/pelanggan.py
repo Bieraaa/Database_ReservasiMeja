@@ -233,7 +233,7 @@ def buat_reservasi(reservasi: ReservasiRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-#Melihat reservasi by id
+# Melihat reservasi by id
 def melihat_reservasi(idReservasi: int):
     connection = None
     cursor = None
@@ -328,7 +328,7 @@ def lihat_daftar_meja(
             connection.close()
 
 #====================================== Menu ======================================
-#Melihat Menu
+# Melihat Menu
 def melihat_menu():
 
     connection = None
