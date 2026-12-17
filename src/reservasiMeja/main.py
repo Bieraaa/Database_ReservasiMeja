@@ -1,10 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 
-from .routes import admin, pelanggan
+from .routes import admin, pelanggan, auth
 from .Schema.respons import ApiResponse
 from .Schema.menu import MenuResponse
-from fastapi import FastAPI, Depends
-from .routes import admin, pelanggan, auth
 from .security import require_admin
 
 tags_metadata = [
@@ -25,6 +23,7 @@ app = FastAPI(
     openapi_tags=tags_metadata
 )
 
+ADMIN_ONLY = [Depends(require_admin)]
 
 @app.get("/")
 def home():
@@ -37,31 +36,31 @@ def home():
 app.post("/admin/login", tags=["Auth"])(auth.login_admin)
 
 # 1. Customer
-app.get("/lihatCustomer", tags=["Admin"])(admin.lihat_customer)
-app.delete("/hapusCustomer/{idCustomer}", tags=["Admin"])(admin.hapus_customer)
+app.get("/lihatCustomer",tags=["Admin"],dependencies=ADMIN_ONLY)(admin.lihat_customer)
+app.delete("/hapusCustomer/{idCustomer}",tags=["Admin"],dependencies=ADMIN_ONLY)(admin.hapus_customer)
 
 # 2. Reservasi
-app.get("/melihatSemuaReservasi", tags=["Admin"])(admin.melihat_semua_reservasi)
-app.put("/updateStatusReservasi/{idReservasi}", tags=["Admin"])(admin.update_status_reservasi)
+app.get("/melihatSemuaReservasi", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.melihat_semua_reservasi)
+app.put("/updateStatusReservasi/{idReservasi}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_status_reservasi)
 
 # 3. Meja
-app.get("/lihatMeja", tags=["Admin"])(admin.lihat_meja)
-app.post("/tambahMeja", tags=["Admin"])(admin.tambah_meja)
-app.delete("/hapusMeja/{idMeja}", tags=["Admin"])(admin.hapus_meja)
+app.get("/lihatMeja", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_meja)
+app.post("/tambahMeja", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.tambah_meja)
+app.delete("/hapusMeja/{idMeja}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.hapus_meja)
 
 # 4. Menu
-app.post("/tambahMenu", tags=["Admin"])(admin.tambah_Menu)
-app.put("/updateMenu/{idMenu}", tags=["Admin"])(admin.update_menu)
-app.delete("/hapusMenu/{idMenu}", tags=["Admin"])(admin.hapus_menu)
-app.get("/lihatMenuTerlaris", tags=["Admin"])(admin.lihat_menu_terlaris)
+app.post("/tambahMenu", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.tambah_Menu)
+app.put("/updateMenu/{idMenu}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_menu)
+app.delete("/hapusMenu/{idMenu}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.hapus_menu)
+app.get("/lihatMenuTerlaris", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_menu_terlaris)
 
 # 5. Pesanan
-app.get("/lihatOrderan", tags=["Admin"])(admin.lihat_orderan)
+app.get("/lihatOrderan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_orderan)
 
 # 6. Pembayaran
-app.post("/buatTagihan", tags=["Admin"])(admin.buat_tagihan)
-app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"])(admin.proses_pembayaran)
-app.get("/melihatSemuaPembayaran",tags=["Admin"])(admin.melihat_semua_pembayaran)
+app.post("/buatTagihan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.buat_tagihan)
+app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.proses_pembayaran)
+app.get("/melihatSemuaPembayaran", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.melihat_semua_pembayaran)
 
 # ====================================== PELANGGAN ======================================
 
