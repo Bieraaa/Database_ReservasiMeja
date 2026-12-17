@@ -58,7 +58,7 @@ app.get("/lihatOrderan", tags=["Admin"])(admin.lihat_orderan)
 # 6. Pembayaran
 app.post("/buatTagihan", tags=["Admin"])(admin.buat_tagihan)
 app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"])(admin.proses_pembayaran)
-app.get("/melihatPembayaran", tags=["Admin"])(admin.melihat_pembayaran)
+app.get("/melihatSemuaPembayaran",tags=["Admin"])(admin.melihat_semua_pembayaran)
 
 # ====================================== PELANGGAN ======================================
 
@@ -81,3 +81,6 @@ app.get("/melihatReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.melihat
 # 4. Pesanan
 app.post("/buatPesanan", status_code=201, tags=["Pelanggan"])(pelanggan.buat_pesanan)
 app.get("/lihatOrderanReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.lihat_orderan_reservasi)
+
+#Pembayaran
+app.get("/melihatPembayaran/{idReservasi}",tags=["Pelanggan"])(pelanggan.melihat_pembayaran)

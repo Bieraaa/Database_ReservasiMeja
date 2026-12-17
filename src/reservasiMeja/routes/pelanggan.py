@@ -475,3 +475,26 @@ def lihat_orderan_reservasi(idReservasi: int):
 
         if connection is not None and connection.is_connected():
             connection.close()
+
+#====================================== Pembayaran ======================================
+
+def melihat_pembayaran(idReservasi: int):
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.callproc("melihatPembayaranCustomer", (idReservasi,))
+
+        rows = []
+        for result in cursor.stored_results():
+            rows = result.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Berhasil mengambil data pembayaran",
+            "data": rows
+        }
+
+    finally:
+        cursor.close()
+        connection.close()

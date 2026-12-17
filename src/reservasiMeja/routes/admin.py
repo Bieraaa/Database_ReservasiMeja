@@ -593,38 +593,23 @@ def proses_pembayaran(
 
 
 # Melihat Pembayaran (Admin)
-def melihat_pembayaran():
-    connection = None
-    cursor = None
+def melihat_semua_pembayaran():
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
 
     try:
-        connection = get_connection()
-        cursor = connection.cursor(dictionary=True)
+        cursor.callproc("melihatSemuaPembayaran")
 
-        cursor.callproc("melihatPembayaran")
-
-        data = []
-
-        for hasil in cursor.stored_results():
-            data = hasil.fetchall()
+        rows = []
+        for result in cursor.stored_results():
+            rows = result.fetchall()
 
         return {
             "status": "success",
-            "message": "Data pembayaran berhasil ditampilkan",
-            "data": data
+            "message": "Berhasil mengambil seluruh data pembayaran",
+            "data": rows
         }
 
-    except mysql.connector.Error as e:
-        print("ERROR DATABASE:", e)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil data pembayaran"
-        )
-
     finally:
-        if cursor is not None:
-            cursor.close()
-
-        if connection is not None and connection.is_connected():
-            connection.close()
+        cursor.close()
+        connection.close()
