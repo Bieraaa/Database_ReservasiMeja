@@ -1,11 +1,12 @@
 from fastapi import HTTPException, Query
 from datetime import datetime
 import mysql.connector
+import json
 
 from ..database import get_connection
 from ..Schema.customer import CustomerRequest
 from ..Schema.reservasi import ReservasiRequest
-from ..Schema.pesanan import BuatPesananRequest
+from ..Schema.pesanan import PesananRequest
 
 #====================================== Customer ======================================
 # Tambah Customer
@@ -182,7 +183,7 @@ def lihat_profil_customer(email: str = Query(...)):
 
         if connection is not None and connection.is_connected():
             connection.close()
-            
+
 #====================================== Reservasi ======================================
 # Buat Reservasi
 def buat_reservasi(reservasi: ReservasiRequest):
@@ -223,6 +224,52 @@ def buat_reservasi(reservasi: ReservasiRequest):
         raise HTTPException(
             status_code=500,
             detail="Gagal membuat reservasi"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#Melihat reservasi by id
+def melihat_reservasi(idReservasi: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("melihatReservasi", [idReservasi])
+
+        data = []
+
+        for result in cursor.stored_results():
+            data = result.fetchall()
+
+        if not data:
+            raise HTTPException(
+                status_code=404,
+                detail="Reservasi tidak ditemukan"
+            )
+
+        return {
+            "status": "success",
+            "message": "Data reservasi berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            raise HTTPException(status_code=400, detail=e.msg)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data reservasi"
         )
 
     finally:
@@ -322,7 +369,7 @@ def melihat_menu():
 #====================================== Pesanan ======================================
 
 # Buat Pesanan
-def buat_pesanan(pesanan: BuatPesananRequest):
+def buat_pesanan(pesanan: PesananRequest):
     connection = None
     cursor = None
 
@@ -330,20 +377,41 @@ def buat_pesanan(pesanan: BuatPesananRequest):
         connection = get_connection()
         cursor = connection.cursor()
 
-        hasil = cursor.callproc("buat_pesanan", [
-            pesanan.idReservasi,
-            pesanan.idMenu,
-            pesanan.kuantitas,
-            0
+        # Ubah daftar menu menjadi JSON
+        detail_json = json.dumps([
+            {
+                "idMenu": item.idMenu,
+                "kuantitas": item.kuantitas
+            }
+            for item in pesanan.detail
         ])
 
-        id_order = hasil[3]
+        # Panggil stored procedure
+        hasil = cursor.callproc(
+            "buat_pesanan",
+            [
+                pesanan.idReservasi,
+                detail_json,
+                0
+            ]
+        )
+
+        # Ambil OUT parameter idOrder
+        id_order = hasil[2]
 
         return {
             "status": "success",
             "message": "Pesanan berhasil dibuat",
             "data": {
-                "idOrder": id_order
+                "idOrder": id_order,
+                "idReservasi": pesanan.idReservasi,
+                "detail": [
+                    {
+                        "idMenu": item.idMenu,
+                        "kuantitas": item.kuantitas
+                    }
+                    for item in pesanan.detail
+                ]
             }
         }
 
@@ -351,17 +419,54 @@ def buat_pesanan(pesanan: BuatPesananRequest):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Reservasi tidak ditemukan" in str(e):
-                raise HTTPException(status_code=404, detail=str(e.msg))
-
-            if "Menu tidak ditemukan" in str(e):
-                raise HTTPException(status_code=404, detail=str(e.msg))
-
-            raise HTTPException(status_code=400, detail=str(e.msg))
+            raise HTTPException(
+                status_code=400,
+                detail=e.msg
+            )
 
         raise HTTPException(
             status_code=500,
             detail="Gagal membuat pesanan"
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+#melihat pesanan
+def lihat_orderan_reservasi(idReservasi: int):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatOrderanReservasi", [idReservasi])
+
+        data = []
+
+        for result in cursor.stored_results():
+            data = result.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Data orderan reservasi berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            raise HTTPException(status_code=400, detail=e.msg)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Gagal mengambil data orderan"
         )
 
     finally:

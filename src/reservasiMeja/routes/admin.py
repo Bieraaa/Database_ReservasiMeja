@@ -141,8 +141,7 @@ def update_status_reservasi(
             connection.close()
 
 
-# Melihat Reservasi
-def melihat_reservasi(namaCustomer: str):
+def melihat_semua_reservasi():
     connection = None
     cursor = None
 
@@ -150,24 +149,25 @@ def melihat_reservasi(namaCustomer: str):
         connection = get_connection()
         cursor = connection.cursor(dictionary=True)
 
-        cursor.callproc("melihatReservasi", [namaCustomer])
+        cursor.callproc("melihatSemuaReservasi")
 
         data = []
 
-        for hasil in cursor.stored_results():
-            data = hasil.fetchall()
+        for result in cursor.stored_results():
+            data = result.fetchall()
 
         return {
             "status": "success",
-            "message": "Data reservasi berhasil ditampilkan",
+            "message": "Seluruh data reservasi berhasil ditampilkan",
             "data": data
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
+
         raise HTTPException(
             status_code=500,
-            detail="Gagal mengambil data reservasi"
+            detail="Gagal mengambil seluruh data reservasi"
         )
 
     finally:
@@ -464,18 +464,17 @@ def lihat_orderan():
 
         data = []
 
-        for hasil in cursor.stored_results():
-            data = hasil.fetchall()
+        for result in cursor.stored_results():
+            data = result.fetchall()
 
         return {
             "status": "success",
-            "message": "Data orderan berhasil ditampilkan",
+            "message": "Seluruh data orderan berhasil ditampilkan",
             "data": data
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-
         raise HTTPException(
             status_code=500,
             detail="Gagal mengambil data orderan"

@@ -4,14 +4,22 @@ from .routes import admin, pelanggan
 from .Schema.respons import ApiResponse
 from .Schema.menu import MenuResponse
 
+tags_metadata = [
+    {
+        "name": "Admin",
+        "description": "Endpoint untuk mengelola customer, reservasi, meja, menu, pesanan, dan pembayaran."
+    },
+    {
+        "name": "Pelanggan",
+        "description": "Endpoint untuk melakukan reservasi, melihat informasi, memesan menu, dan melihat pembayaran."
+    }
+]
+
 app = FastAPI(
     title="API Reservasi Meja",
-    description="API untuk Admin dan Pelanggan",
+    description="API untuk sistem reservasi meja dan pemesanan menu.",
     version="1.0.0",
-    swagger_ui_parameters={
-        "operationsSorter": "method",
-        "tagsSorter": "alpha"
-    }
+    openapi_tags=tags_metadata
 )
 
 
@@ -22,40 +30,54 @@ def home():
         "message": "API Reservasi Meja berhasil dijalankan"
     }
 
+#====================================== ADMIN ======================================
 
-# Semua endpoint ada di sini (satu endpoint untuk satu procedure).
-# Fungsi (def) untuk setiap endpoint tetap ada di routes/admin.py dan routes/pelanggan.py.
+# 1. Customer
+app.get("/lihatCustomer", tags=["Admin"])(admin.lihat_customer)
+app.put("/updateCustomer/{idCustomer}", tags=["Admin"])(pelanggan.update_customer)
+app.delete("/hapusCustomer/{idCustomer}", tags=["Admin"])(admin.hapus_customer)
 
-#====================================== Customer ======================================
-app.post("/tambahCustomer",status_code=201,tags=["Customer"])(pelanggan.tambah_customer)
-app.put("/updateCustomer/{idCustomer}", tags=["Customer"])(pelanggan.update_customer)
-app.delete("/hapusCustomer/{idCustomer}", tags=["Customer"])(admin.hapus_customer)
-app.get("/lihatCustomer",tags=["Customer"])(admin.lihat_customer)
-app.get("/lihatProfilCustomer",tags=["Customer"])(pelanggan.lihat_profil_customer)
+# 2. Reservasi
+app.get("/melihatSemuaReservasi", tags=["Admin"])(admin.melihat_semua_reservasi)
+app.put("/updateStatusReservasi/{idReservasi}", tags=["Admin"])(admin.update_status_reservasi)
 
-#====================================== Reservasi ======================================
-app.post("/buatReservasi", tags=["Reservasi"])(pelanggan.buat_reservasi)
-app.get("/melihatReservasi", tags=["Reservasi"])(admin.melihat_reservasi)
-app.put("/updateStatusReservasi/{idReservasi}", tags=["Reservasi"])(admin.update_status_reservasi)
+# 3. Meja
+app.get("/lihatMeja", tags=["Admin"])(admin.lihat_meja)
+app.post("/tambahMeja", tags=["Admin"])(admin.tambah_meja)
+app.delete("/hapusMeja/{idMeja}", tags=["Admin"])(admin.hapus_meja)
 
-#====================================== Meja ======================================
-app.post("/tambahMeja", tags=["Meja"])(admin.tambah_meja)
-app.delete("/hapusMeja/{idMeja}",tags=["Meja"])(admin.hapus_meja)
-app.get("/lihatMeja", tags=["Meja"])(admin.lihat_meja)
-app.get("/lihatDaftarMeja", tags=["Meja"])(pelanggan.lihat_daftar_meja)
+# 4. Menu
+app.post("/tambahMenu", tags=["Admin"])(admin.tambah_Menu)
+app.put("/updateMenu/{idMenu}", tags=["Admin"])(admin.update_menu)
+app.delete("/hapusMenu/{idMenu}", tags=["Admin"])(admin.hapus_menu)
+app.get("/lihatMenuTerlaris", tags=["Admin"])(admin.lihat_menu_terlaris)
 
-#====================================== Menu ======================================
-app.post("/tambahMenu", tags=["Menu"])(admin.tambah_Menu)
-app.put("/updateMenu/{idMenu}", tags=["Menu"])(admin.update_menu)
-app.delete("/hapusMenu/{idMenu}", tags=["Menu"])(admin.hapus_menu)
-app.get("/melihatMenu",response_model=ApiResponse[list[MenuResponse]],tags=["Menu"])(pelanggan.melihat_menu)
-app.get("/lihatMenuTerlaris", tags=["Menu"])(admin.lihat_menu_terlaris)
+# 5. Pesanan
+app.get("/lihatOrderan", tags=["Admin"])(admin.lihat_orderan)
 
-#====================================== Pesanan ======================================
-app.post("/buatPesanan", tags=["Pesanan"])(pelanggan.buat_pesanan)
-app.get("/lihatOrderan", tags=["Pesanan"])(admin.lihat_orderan)
+# 6. Pembayaran
+app.post("/buatTagihan", tags=["Admin"])(admin.buat_tagihan)
+app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"])(admin.proses_pembayaran)
+app.get("/melihatPembayaran", tags=["Admin"])(admin.melihat_pembayaran)
 
-#====================================== Pembayaran ======================================
-app.post("/buatTagihan", tags=["Pembayaran"])(admin.buat_tagihan)
-app.put("/prosesPembayaran/{idPembayaran}", tags=["Pembayaran"])(admin.proses_pembayaran)
-app.get("/melihatPembayaran", tags=["Pembayaran"])(admin.melihat_pembayaran)
+# ====================================== PELANGGAN ======================================
+
+# 1. Customer
+app.post("/tambahCustomer", status_code=201, tags=["Pelanggan"])(pelanggan.tambah_customer)
+app.get("/lihatProfilCustomer", tags=["Pelanggan"])(pelanggan.lihat_profil_customer)
+
+# 2. Melihat informasi meja dan menu
+app.get("/lihatDaftarMeja", tags=["Pelanggan"])(pelanggan.lihat_daftar_meja)
+app.get(
+    "/melihatMenu",
+    response_model=ApiResponse[list[MenuResponse]],
+    tags=["Pelanggan"]
+)(pelanggan.melihat_menu)
+
+# 3. Reservasi
+app.post("/buatReservasi", tags=["Pelanggan"])(pelanggan.buat_reservasi)
+app.get("/melihatReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.melihat_reservasi)
+
+# 4. Pesanan
+app.post("/buatPesanan", status_code=201, tags=["Pelanggan"])(pelanggan.buat_pesanan)
+app.get("/lihatOrderanReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.lihat_orderan_reservasi)
