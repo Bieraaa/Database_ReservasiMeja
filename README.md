@@ -1,161 +1,105 @@
 Database_ReservasiMeja
 
-REST API untuk sistem reservasi meja restoran yang dibangun menggunakan FastAPI dan MySQL. Proyek ini mengintegrasikan API dengan database melalui stored procedure untuk mengelola data menu dan pelanggan.
+REST API untuk sistem reservasi meja restoran yang dibangun menggunakan FastAPI dan MySQL. Proyek ini mengintegrasikan API dengan database melalui stored procedure untuk mengelola data menu, pelanggan, reservasi, pesanan, dan pembayaran.
 
-Tech Stack
+## Tech Stack
 
-Python – Bahasa pemrograman.
+- Python
+- FastAPI
+- MySQL
+- MySQL Connector/Python
+- Pydantic
+- Uvicorn
+- PyJWT untuk autentikasi admin
+- pwdlib dengan Argon2 untuk hashing password admin
 
-FastAPI – Framework untuk membangun REST API.
+## Project Structure
 
-MySQL – Relational Database Management System.
-
-MySQL Connector/Python – Koneksi antara Python dan MySQL.
-
-Pydantic – Validasi dan pengelolaan data request.
-
-Uvicorn – ASGI server untuk menjalankan aplikasi FastAPI.
-
-Project Structure
-
+```text
 Database_ReservasiMeja/
-│
 ├── src/
 │   └── reservasiMeja/
 │       ├── main.py
 │       ├── database.py
 │       ├── security.py
-│       │
 │       ├── routes/
 │       │   ├── admin.py
+│       │   ├── auth.py
 │       │   └── pelanggan.py
-│       │
 │       └── Schema/
-│           ├── menu.py
+│           ├── auth.py
 │           ├── customer.py
+│           ├── meja.py
+│           ├── menu.py
+│           ├── pembayaran.py
+│           ├── pesanan.py
+│           ├── reservasi.py
 │           └── respons.py
-│
 ├── .env.example
 ├── .gitignore
 └── README.md
+```
 
-Features
+## Installation
 
-Admin
+1. Clone repository:
 
-Menambahkan data menu restoran.
+   ```bash
+   git clone https://github.com/Bieraaa/Database_ReservasiMeja.git
+   cd Database_ReservasiMeja
+   ```
 
-Mengelola data menu melalui API.
+2. Create and activate virtual environment:
 
-Pelanggan
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\activate
+   ```
 
-Melihat daftar menu restoran.
+3. Install dependencies:
 
-Menambahkan data pelanggan.
+   ```bash
+   pip install fastapi uvicorn mysql-connector-python python-dotenv "pwdlib[argon2]" PyJWT
+   ```
 
-Database Integration
+4. Create a `.env` file in the project root based on `.env.example`. Fill in the MySQL settings.
 
-Menggunakan MySQL sebagai penyimpanan data.
+5. Generate a JWT secret key:
 
-Menggunakan stored procedure untuk menjalankan operasi database.
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
 
-Menggunakan Pydantic untuk validasi data sebelum diproses oleh database.
+   Put the generated value in `JWT_SECRET_KEY`. Never commit the real `.env` file or share the secret key.
 
-Installation
+## Database Preparation
 
-1. Clone Repository
+The database name used by the application is configured through `DB_NAME`. The application expects the existing stored procedures used by the route functions.
 
-git clone https://github.com/Bieraaa/Database_ReservasiMeja.git
+For admin authentication, the database must also contain an `admin` table with at least these columns:
 
-2. Masuk ke Directory Project
+- `idAdmin`
+- `username`
+- `password_hash`
+- `aktif`
 
-cd Database_ReservasiMeja
+The password stored in `password_hash` must be generated using the Argon2 password hashing helper, not stored as plain text.
 
-3. Buat Virtual Environment
+## Run the Application
 
-python -m venv .venv
-
-Aktifkan virtual environment pada Windows:
-
-.venv\Scripts\activate
-
-4. Install Dependencies
-
-pip install fastapi uvicorn mysql-connector-python python-dotenv
-
-Environment Configuration
-
-Buat file .env di direktori utama project berdasarkan .env.example.
-
-Sesuaikan konfigurasi berikut dengan database MySQL lokal:
-
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=your_username
-DB_PASSWORD=your_password
-DB_NAME=reservasimeja
-
-Catatan: Jangan mengunggah file .env yang berisi kredensial database ke repository publik.
-
-Running the Application
-
-Jalankan aplikasi menggunakan Uvicorn:
-
+```powershell
 uvicorn reservasiMeja.main:app --reload --app-dir src
+```
 
-Jika berhasil, API dapat diakses melalui:
+- API: http://127.0.0.1:8000
+- Swagger UI: http://127.0.0.1:8000/docs
 
-http://127.0.0.1:8000
+## Authentication
 
-API Documentation
+Use `POST /admin/login` with the admin username and password. Copy the returned `access_token`, then click **Authorize** in Swagger UI and enter the token as a Bearer token.
 
-FastAPI menyediakan dokumentasi API secara otomatis melalui Swagger UI.
+All endpoints grouped under the **Admin** tag require a valid JWT belonging to an active admin account. The public menu, table availability, and customer endpoints are not admin-protected.
 
-Buka alamat berikut setelah server berjalan:
+## Important Security Scope
 
-http://127.0.0.1:8000/docs
-
-Available Endpoints
-
-Method
-
-Endpoint
-
-Description
-
-GET
-
-/
-
-Memeriksa status API
-
-POST
-
-/admin/tambahMenu
-
-Menambahkan menu restoran
-
-GET
-
-/pelanggan/lihatmenu
-
-Melihat daftar menu
-
-POST
-
-/pelanggan/tambahCustomer
-
-Menambahkan data pelanggan
-
-Database
-
-Database yang digunakan bernama reservasimeja dan menggunakan MySQL.
-
-Aplikasi berkomunikasi dengan database melalui stored procedure untuk menjalankan proses pengelolaan data.
-
-Developer
-
-Database_ReservasiMeja
-
-Developed by Bieraaa.
-
+Admin JWT protection is implemented at the API route layer. Reservation access-token helpers exist in `security.py`, but customer reservation ownership is not yet enforced on the customer endpoints. Do not treat reservation IDs alone as proof of ownership. That part requires the matching database table and integration into reservation creation, order, reservation-detail, and payment endpoints.
