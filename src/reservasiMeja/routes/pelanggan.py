@@ -10,13 +10,13 @@ from ..Schema.pesanan import PesananRequest
 from ..security import create_reservation_token, ambil_token_hash
 
 #====================================== Customer ======================================
-# Tambah Customer
+# Tambah Customer (email sudah ada -> pakai customer lama)
 def tambah_customer(customer: CustomerRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("pelanggan")
         cursor = connection.cursor()
 
         hasil = cursor.callproc(
@@ -46,114 +46,34 @@ def tambah_customer(customer: CustomerRequest):
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
-        # Email duplikat
-        if e.errno == 1062 or (
-            e.sqlstate == "45000"
-            and "Email sudah terdaftar" in str(e.msg)
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail="Email sudah terdaftar"
-            )
-
-        # Error validasi dari stored procedure
         if e.sqlstate == "45000":
-            raise HTTPException(
-                status_code=400,
-                detail=e.msg
-            )
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal menambahkan customer"
-        )
+        raise HTTPException(status_code=500, detail="Gagal menambahkan customer")
 
     finally:
         if cursor is not None:
             cursor.close()
-
-        if connection is not None and connection.is_connected():
-            connection.close()
-
-#Update Customer
-def update_customer(
-    idCustomer: int,
-    customer: CustomerRequest
-):
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        cursor.callproc(
-            "updateCustomer",
-            [
-                idCustomer,
-                customer.nama,
-                customer.nomor_telepon,
-                customer.email
-            ]
-        )
-
-        return {
-            "status": "success",
-            "message": "Data customer berhasil diperbarui"
-        }
-
-    except mysql.connector.Error as e:
-        print("ERROR DATABASE:", e)
-
-        if e.sqlstate == "45000":
-            if "Customer tidak ditemukan" in str(e):
-                raise HTTPException(
-                    status_code=404,
-                    detail=str(e.msg)
-                )
-
-            raise HTTPException(
-                status_code=400,
-                detail=str(e.msg)
-            )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal memperbarui data customer"
-        )
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
 # Lihat Profil Customer
 def lihat_profil_customer(email: str = Query(...)):
-
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("pelanggan")
         cursor = connection.cursor(dictionary=True)
 
-        cursor.callproc(
-            "lihatProfilCustomer",
-            [email]
-        )
+        cursor.callproc("lihatProfilCustomer", [email])
 
         customer = []
-
         for result in cursor.stored_results():
             customer = result.fetchall()
 
         if not customer:
-            raise HTTPException(
-                status_code=404,
-                detail="Customer tidak ditemukan"
-            )
+            raise HTTPException(status_code=404, detail="Customer tidak ditemukan")
 
         return {
             "status": "success",
@@ -168,20 +88,13 @@ def lihat_profil_customer(email: str = Query(...)):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            raise HTTPException(
-                status_code=400,
-                detail=e.msg
-            )
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil profil customer"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil profil customer")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
@@ -294,7 +207,7 @@ def lihat_daftar_meja(
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("pelanggan")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("lihatDaftarMeja", [
@@ -304,7 +217,6 @@ def lihat_daftar_meja(
         ])
 
         data = []
-
         for hasil in cursor.stored_results():
             data = hasil.fetchall()
 
@@ -320,33 +232,27 @@ def lihat_daftar_meja(
         if e.sqlstate == "45000":
             raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil daftar meja"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil daftar meja")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
 #====================================== Menu ======================================
-# Melihat Menu
+# Melihat Menu (hanya menu aktif)
 def melihat_menu():
-
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("pelanggan")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("melihatMenu")
 
         data = []
-
         for result in cursor.stored_results():
             data = result.fetchall()
 
@@ -358,21 +264,15 @@ def melihat_menu():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil daftar menu"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil daftar menu")
 
     finally:
-        if cursor:
+        if cursor is not None:
             cursor.close()
-
-        if connection and connection.is_connected():
+        if connection is not None and connection.is_connected():
             connection.close()
 
 #====================================== Pesanan ======================================
-
 # Buat Pesanan (wajib token)
 def buat_pesanan(pesanan: PesananRequest, request: Request):
     token_hash = ambil_token_hash(request, pesanan.idReservasi)
@@ -467,7 +367,6 @@ def lihat_orderan_reservasi(idReservasi: int, request: Request):
             connection.close()
 
 #====================================== Pembayaran ======================================
-
 # Melihat pembayaran sendiri (wajib token)
 def melihat_pembayaran(idReservasi: int, request: Request):
     token_hash = ambil_token_hash(request, idReservasi)

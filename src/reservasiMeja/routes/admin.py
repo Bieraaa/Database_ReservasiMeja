@@ -13,20 +13,16 @@ from ..security import verify_password, create_admin_token
 #====================================== Customer ======================================
 # Lihat Customer
 def lihat_customer():
-
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor(dictionary=True)
 
-        # Memanggil stored procedure
         cursor.callproc("lihatCustomer")
 
-        # Mengambil hasil SELECT dari stored procedure
         customers = []
-
         for result in cursor.stored_results():
             customers = result.fetchall()
 
@@ -38,37 +34,25 @@ def lihat_customer():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil data customer"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil data customer")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
 #====================================== Reservasi ======================================
-
 # Update Status Reservasi
-def update_status_reservasi(
-    idReservasi: int,
-    data: UpdateStatusReservasiRequest
-):
+def update_status_reservasi(idReservasi: int, data: UpdateStatusReservasiRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("updateStatusReservasi", [
-            idReservasi,
-            data.statusBaru
-        ])
+        cursor.callproc("updateStatusReservasi", [idReservasi, data.statusBaru])
 
         return {
             "status": "success",
@@ -79,36 +63,30 @@ def update_status_reservasi(
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Reservasi tidak ditemukan" in str(e):
+            if "tidak ditemukan" in str(e.msg):
                 raise HTTPException(status_code=404, detail=str(e.msg))
-
             raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal memperbarui status reservasi"
-        )
+        raise HTTPException(status_code=500, detail="Gagal memperbarui status reservasi")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-
+# Melihat Semua Reservasi
 def melihat_semua_reservasi():
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("melihatSemuaReservasi")
 
         data = []
-
         for result in cursor.stored_results():
             data = result.fetchall()
 
@@ -120,34 +98,25 @@ def melihat_semua_reservasi():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil seluruh data reservasi"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil seluruh data reservasi")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
 #====================================== Meja ======================================
-
 # Tambah Meja
 def tambah_meja(meja: MejaRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("tambahMeja", [
-            meja.nomorMeja,
-            meja.kapasitasMeja
-        ])
+        cursor.callproc("tambahMeja", [meja.nomorMeja, meja.kapasitasMeja])
 
         return {
             "status": "success",
@@ -160,15 +129,11 @@ def tambah_meja(meja: MejaRequest):
         if e.sqlstate == "45000":
             raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal menambahkan meja"
-        )
+        raise HTTPException(status_code=500, detail="Gagal menambahkan meja")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
@@ -204,19 +169,18 @@ def update_status_meja(idMeja: int, data: UpdateStatusRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-# Lihat Meja
+# Lihat Meja (semua meja + status)
 def lihat_meja():
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("lihatMeja")
 
         data = []
-
         for hasil in cursor.stored_results():
             data = hasil.fetchall()
 
@@ -228,83 +192,55 @@ def lihat_meja():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil daftar meja"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil daftar meja")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-
 #====================================== Menu ======================================
-# tambahMenu
+# Tambah Menu
 def tambah_Menu(menu: MenuRequest):
-
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc(
-            "tambah_menu",
-            [
-                menu.namaMenu,
-                menu.harga,
-                menu.deskripsi
-            ]
-        )
+        cursor.callproc("tambah_menu", [menu.namaMenu, menu.harga, menu.deskripsi])
 
         return {
             "status": "success",
             "message": "Menu berhasil ditambahkan"
         }
 
-
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            raise HTTPException(
-                status_code=400,
-                detail=str(e.msg)
-            )
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal menambahkan menu"
-        )
-
+        raise HTTPException(status_code=500, detail="Gagal menambahkan menu")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-#Update Menu
+# Update Menu
 def update_menu(idMenu: int, menu: UpdateMenuRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("updateMenu", [
-            idMenu,
-            menu.namaMenu,
-            menu.harga,
-            menu.deskripsi
-        ])
+        cursor.callproc("updateMenu", [idMenu, menu.namaMenu, menu.harga, menu.deskripsi])
 
         return {
             "status": "success",
@@ -315,9 +251,8 @@ def update_menu(idMenu: int, menu: UpdateMenuRequest):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Menu tidak ditemukan" in str(e):
+            if "tidak ditemukan" in str(e.msg):
                 raise HTTPException(status_code=404, detail=str(e.msg))
-
             raise HTTPException(status_code=400, detail=str(e.msg))
 
         raise HTTPException(status_code=500, detail="Gagal memperbarui menu")
@@ -360,7 +295,7 @@ def update_status_menu(idMenu: int, data: UpdateStatusRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-# Lihat Semua Menu (admin, termasuk menu nonaktif)
+# Lihat Semua Menu (termasuk menu nonaktif)
 def lihat_semua_menu():
     connection = None
     cursor = None
@@ -391,19 +326,18 @@ def lihat_semua_menu():
         if connection is not None and connection.is_connected():
             connection.close()
 
-#Melihat Menu Terlaris
+# Melihat Menu Terlaris
 def lihat_menu_terlaris():
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("lihatMenuTerlaris")
 
         data = []
-
         for hasil in cursor.stored_results():
             data = hasil.fetchall()
 
@@ -415,10 +349,7 @@ def lihat_menu_terlaris():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil data menu terlaris"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil data menu terlaris")
 
     finally:
         if cursor is not None:
@@ -427,20 +358,18 @@ def lihat_menu_terlaris():
             connection.close()
 
 #====================================== Pesanan ======================================
-
 # Melihat Orderan
 def lihat_orderan():
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor(dictionary=True)
 
         cursor.callproc("lihatOrderan")
 
         data = []
-
         for result in cursor.stored_results():
             data = result.fetchall()
 
@@ -452,34 +381,25 @@ def lihat_orderan():
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal mengambil data orderan"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengambil data orderan")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-
 #====================================== Pembayaran ======================================
-
-# Buat Tagihan (Admin)
+# Buat Tagihan
 def buat_tagihan(tagihan: BuatTagihanRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("buatTagihan", [
-            tagihan.idReservasi,
-            tagihan.metodePembayaran
-        ])
+        cursor.callproc("buatTagihan", [tagihan.idReservasi, tagihan.metodePembayaran])
 
         return {
             "status": "success",
@@ -491,46 +411,28 @@ def buat_tagihan(tagihan: BuatTagihanRequest):
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Reservasi tidak ditemukan" in str(e):
-                raise HTTPException(
-                    status_code=404,
-                    detail=str(e.msg)
-                )
+            if "tidak ditemukan" in str(e.msg):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-            raise HTTPException(
-                status_code=400,
-                detail=str(e.msg)
-            )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal membuat tagihan"
-        )
+        raise HTTPException(status_code=500, detail="Gagal membuat tagihan")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-
-# Proses Pembayaran (Admin)
-def proses_pembayaran(
-    idPembayaran: int,
-    data: ProsesPembayaranRequest
-):
+# Proses Pembayaran
+def proses_pembayaran(idPembayaran: int, data: ProsesPembayaranRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("prosesPembayaran", [
-            idPembayaran,
-            data.nominalTerverifikasi
-        ])
+        cursor.callproc("prosesPembayaran", [idPembayaran, data.nominalTerverifikasi])
 
         return {
             "status": "success",
@@ -545,36 +447,27 @@ def proses_pembayaran(
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Pesanan tidak ditemukan" in str(e):
-                raise HTTPException(
-                    status_code=404,
-                    detail=str(e.msg)
-                )
+            if "tidak ditemukan" in str(e.msg):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-            raise HTTPException(
-                status_code=400,
-                detail=str(e.msg)
-            )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal memproses pembayaran"
-        )
+        raise HTTPException(status_code=500, detail="Gagal memproses pembayaran")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
-
-# Melihat Pembayaran (Admin)
+# Melihat Semua Pembayaran
 def melihat_semua_pembayaran():
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection = None
+    cursor = None
 
     try:
+        connection = get_connection("admin")
+        cursor = connection.cursor(dictionary=True)
+
         cursor.callproc("melihatSemuaPembayaran")
 
         rows = []
@@ -587,12 +480,17 @@ def melihat_semua_pembayaran():
             "data": rows
         }
 
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(status_code=500, detail="Gagal mengambil data pembayaran")
+
     finally:
-        cursor.close()
-        connection.close()
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
 
 #====================================== Login ======================================
-
 def login_admin(data: AdminLoginRequest):
     connection = None
     cursor = None
