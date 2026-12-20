@@ -1,11 +1,15 @@
 from fastapi import FastAPI, Depends
 
-from .routes import admin, pelanggan, auth
+from .routes import admin, pelanggan
 from .Schema.respons import ApiResponse
 from .Schema.menu import MenuResponse
 from .security import require_admin
 
 tags_metadata = [
+    {
+        "name": "Auth",
+        "description": "Login admin."
+    },
     {
         "name": "Admin",
         "description": "Endpoint untuk mengelola customer, reservasi, meja, menu, pesanan, dan pembayaran."
@@ -25,6 +29,7 @@ app = FastAPI(
 
 ADMIN_ONLY = [Depends(require_admin)]
 
+
 @app.get("/")
 def home():
     return {
@@ -32,12 +37,13 @@ def home():
         "message": "API Reservasi Meja berhasil dijalankan"
     }
 
+#====================================== AUTH ======================================
+app.post("/admin/login", tags=["Auth"])(admin.login_admin)
+
 #====================================== ADMIN ======================================
-app.post("/admin/login", tags=["Auth"])(auth.login_admin)
 
 # 1. Customer
-app.get("/lihatCustomer",tags=["Admin"],dependencies=ADMIN_ONLY)(admin.lihat_customer)
-app.delete("/hapusCustomer/{idCustomer}",tags=["Admin"],dependencies=ADMIN_ONLY)(admin.hapus_customer)
+app.get("/lihatCustomer", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_customer)
 
 # 2. Reservasi
 app.get("/melihatSemuaReservasi", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.melihat_semua_reservasi)
@@ -46,12 +52,13 @@ app.put("/updateStatusReservasi/{idReservasi}", tags=["Admin"], dependencies=ADM
 # 3. Meja
 app.get("/lihatMeja", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_meja)
 app.post("/tambahMeja", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.tambah_meja)
-app.delete("/hapusMeja/{idMeja}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.hapus_meja)
+app.put("/updateStatusMeja/{idMeja}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_status_meja)
 
 # 4. Menu
+app.get("/lihatSemuaMenu", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_semua_menu)
 app.post("/tambahMenu", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.tambah_Menu)
 app.put("/updateMenu/{idMenu}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_menu)
-app.delete("/hapusMenu/{idMenu}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.hapus_menu)
+app.put("/updateStatusMenu/{idMenu}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_status_menu)
 app.get("/lihatMenuTerlaris", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_menu_terlaris)
 
 # 5. Pesanan
@@ -62,24 +69,23 @@ app.post("/buatTagihan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.buat_tag
 app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.proses_pembayaran)
 app.get("/melihatSemuaPembayaran", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.melihat_semua_pembayaran)
 
-# ====================================== PELANGGAN ======================================
+#====================================== PELANGGAN ======================================
 
 # 1. Customer
 app.post("/tambahCustomer", status_code=201, tags=["Pelanggan"])(pelanggan.tambah_customer)
 app.get("/lihatProfilCustomer", tags=["Pelanggan"])(pelanggan.lihat_profil_customer)
-app.put("/updateCustomer/{idCustomer}", tags=["Pelanggan"])(pelanggan.update_customer)
 
-# 2. Melihat informasi meja dan menu
+# 2. Informasi meja dan menu
 app.get("/lihatDaftarMeja", tags=["Pelanggan"])(pelanggan.lihat_daftar_meja)
-app.get("/melihatMenu",response_model=ApiResponse[list[MenuResponse]],tags=["Pelanggan"])(pelanggan.melihat_menu)
+app.get("/melihatMenu", response_model=ApiResponse[list[MenuResponse]], tags=["Pelanggan"])(pelanggan.melihat_menu)
 
 # 3. Reservasi
-app.post("/buatReservasi", tags=["Pelanggan"])(pelanggan.buat_reservasi)
+app.post("/buatReservasi", status_code=201, tags=["Pelanggan"])(pelanggan.buat_reservasi)
 app.get("/melihatReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.melihat_reservasi)
 
 # 4. Pesanan
 app.post("/buatPesanan", status_code=201, tags=["Pelanggan"])(pelanggan.buat_pesanan)
 app.get("/lihatOrderanReservasi/{idReservasi}", tags=["Pelanggan"])(pelanggan.lihat_orderan_reservasi)
 
-#Pembayaran
-app.get("/melihatPembayaran/{idReservasi}",tags=["Pelanggan"])(pelanggan.melihat_pembayaran)
+# 5. Pembayaran
+app.get("/melihatPembayaran/{idReservasi}", tags=["Pelanggan"])(pelanggan.melihat_pembayaran)

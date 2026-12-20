@@ -4,59 +4,13 @@ import mysql.connector
 from ..database import get_connection
 from ..Schema.menu import MenuRequest, UpdateMenuRequest
 from ..Schema.reservasi import UpdateStatusReservasiRequest
-from ..Schema.meja import MejaRequest
+from ..Schema.meja import MejaRequest, UpdateStatusRequest
 from ..Schema.pembayaran import ProsesPembayaranRequest, BuatTagihanRequest
 from ..Schema.auth import AdminLoginRequest
 from ..security import verify_password, create_admin_token
 
 
 #====================================== Customer ======================================
-# Hapus Customer
-def hapus_customer(idCustomer: int):
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        cursor.callproc(
-            "hapusCustomer",
-            [idCustomer]
-        )
-
-        return {
-            "status": "success",
-            "message": "Customer berhasil dihapus"
-        }
-
-    except mysql.connector.Error as e:
-        print("ERROR DATABASE:", e)
-
-        if e.sqlstate == "45000":
-            if "Customer tidak ditemukan" in str(e):
-                raise HTTPException(
-                    status_code=404,
-                    detail=str(e.msg)
-                )
-
-            raise HTTPException(
-                status_code=400,
-                detail=str(e.msg)
-            )
-
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal menghapus customer"
-        )
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-        if connection is not None and connection.is_connected():
-            connection.close()
-
 # Lihat Customer
 def lihat_customer():
 
@@ -218,44 +172,35 @@ def tambah_meja(meja: MejaRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-# Hapus Meja
-def hapus_meja(idMeja: int):
-
+# Update Status Meja (pengganti hapus meja)
+def update_status_meja(idMeja: int, data: UpdateStatusRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc(
-            "hapusMeja",
-            [idMeja]
-        )
+        cursor.callproc("updateStatusMeja", [idMeja, int(data.aktif)])
 
         return {
             "status": "success",
-            "message": f"Meja dengan ID {idMeja} berhasil dihapus"
+            "message": "Meja berhasil diaktifkan" if data.aktif else "Meja berhasil dinonaktifkan"
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            raise HTTPException(
-                status_code=400,
-                detail=e.msg
-            )
+            if "tidak ditemukan" in str(e.msg):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(
-            status_code=500,
-            detail="Gagal menghapus meja"
-        )
+        raise HTTPException(status_code=500, detail="Gagal mengubah status meja")
 
     finally:
         if cursor is not None:
             cursor.close()
-
         if connection is not None and connection.is_connected():
             connection.close()
 
@@ -383,32 +328,62 @@ def update_menu(idMenu: int, menu: UpdateMenuRequest):
         if connection is not None and connection.is_connected():
             connection.close()
 
-#Delete Menu
-def hapus_menu(idMenu: int):
+# Update Status Menu (pengganti hapus menu)
+def update_status_menu(idMenu: int, data: UpdateStatusRequest):
     connection = None
     cursor = None
 
     try:
-        connection = get_connection()
+        connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("hapusMenu", [idMenu])
+        cursor.callproc("updateStatusMenu", [idMenu, int(data.aktif)])
 
         return {
             "status": "success",
-            "message": "Menu berhasil dihapus"
+            "message": "Menu berhasil diaktifkan" if data.aktif else "Menu berhasil dinonaktifkan"
         }
 
     except mysql.connector.Error as e:
         print("ERROR DATABASE:", e)
 
         if e.sqlstate == "45000":
-            if "Menu tidak ditemukan" in str(e):
+            if "tidak ditemukan" in str(e.msg):
                 raise HTTPException(status_code=404, detail=str(e.msg))
-
             raise HTTPException(status_code=400, detail=str(e.msg))
 
-        raise HTTPException(status_code=500, detail="Gagal menghapus menu")
+        raise HTTPException(status_code=500, detail="Gagal mengubah status menu")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+# Lihat Semua Menu (admin, termasuk menu nonaktif)
+def lihat_semua_menu():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection("admin")
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.callproc("lihatSemuaMenu")
+
+        data = []
+        for hasil in cursor.stored_results():
+            data = hasil.fetchall()
+
+        return {
+            "status": "success",
+            "message": "Daftar menu berhasil ditampilkan",
+            "data": data
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(status_code=500, detail="Gagal mengambil daftar menu")
 
     finally:
         if cursor is not None:
@@ -619,50 +594,43 @@ def melihat_semua_pembayaran():
 #====================================== Login ======================================
 
 def login_admin(data: AdminLoginRequest):
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection = None
+    cursor = None
+    admin = None
 
     try:
-        cursor.execute(
-            """
-            SELECT idAdmin, username, password_hash
-            FROM admin
-            WHERE username = %s AND aktif = TRUE
-            """,
-            (data.username,)
-        )
+        connection = get_connection("admin")
+        cursor = connection.cursor(dictionary=True)
 
-        admin = cursor.fetchone()
+        cursor.callproc("loginAdmin", [data.username])
 
-        if not admin:
-            raise HTTPException(
-                status_code=401,
-                detail="Username atau password salah"
-            )
+        for result in cursor.stored_results():
+            admin = result.fetchone()
 
-        if not verify_password(
-            data.password,
-            admin["password_hash"]
-        ):
-            raise HTTPException(
-                status_code=401,
-                detail="Username atau password salah"
-            )
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
 
-        token = create_admin_token(
-            admin["idAdmin"],
-            admin["username"]
-        )
+        if e.sqlstate == "45000":
+            raise HTTPException(status_code=400, detail=str(e.msg))
 
-        return {
-            "status": "success",
-            "message": "Login berhasil",
-            "data": {
-                "access_token": token,
-                "token_type": "bearer"
-            }
-        }
+        raise HTTPException(status_code=500, detail="Gagal login")
 
     finally:
-        cursor.close()
-        connection.close()
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    if not admin or not verify_password(data.password, admin["password_hash"]):
+        raise HTTPException(status_code=401, detail="Username atau password salah")
+
+    token = create_admin_token(admin["idAdmin"], admin["username"])
+
+    return {
+        "status": "success",
+        "message": "Login berhasil",
+        "data": {
+            "access_token": token,
+            "token_type": "bearer"
+        }
+    }

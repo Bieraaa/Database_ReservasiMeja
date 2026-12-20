@@ -1,13 +1,13 @@
 import os
 import jwt
-
+import secrets
+import hashlib
+import mysql.connector
 
 from datetime import datetime, timedelta, timezone
 from pwdlib import PasswordHash
-from fastapi import HTTPException, Depends, Header
+from fastapi import HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-import secrets
-import hashlib
 
 from .database import get_connection
 
@@ -19,6 +19,8 @@ ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
 
 
+#====================================== Admin ======================================
+
 def hash_password(password: str):
     return password_hash.hash(password)
 
@@ -28,9 +30,7 @@ def verify_password(password: str, hashed: str):
 
 
 def create_admin_token(id_admin: int, username: str):
-    expire = datetime.now(timezone.utc) + timedelta(
-        minutes=EXPIRE_MINUTES
-    )
+    expire = datetime.now(timezone.utc) + timedelta(minutes=EXPIRE_MINUTES)
 
     payload = {
         "sub": str(id_admin),
@@ -46,92 +46,66 @@ def require_admin(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
 ):
     try:
-        payload = jwt.decode(
-            credentials.credentials,
-            SECRET_KEY,
-            algorithms=[ALGORITHM]
-        )
-
-        if payload.get("role") != "admin":
-            raise HTTPException(
-                status_code=403,
-                detail="Akses hanya untuk admin"
-            )
-
+        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
         id_admin = int(payload["sub"])
-
     except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise HTTPException(
-            status_code=401,
-            detail="Token tidak valid atau sudah kedaluwarsa"
-        )
+        raise HTTPException(status_code=401, detail="Token tidak valid atau sudah kedaluwarsa")
 
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
+    if payload.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Akses hanya untuk admin")
+
+    connection = None
+    cursor = None
+    admin = None
 
     try:
-        cursor.execute(
-            "SELECT idAdmin FROM admin WHERE idAdmin = %s AND aktif = TRUE",
-            (id_admin,)
-        )
+        connection = get_connection("admin")
+        cursor = connection.cursor(dictionary=True)
 
-        admin = cursor.fetchone()
+        # Cek admin masih aktif lewat procedure (bukan SELECT)
+        cursor.callproc("cekAdminAktif", [id_admin])
 
-        if not admin:
-            raise HTTPException(
-                status_code=401,
-                detail="Akun admin tidak aktif"
-            )
+        for result in cursor.stored_results():
+            admin = result.fetchone()
 
-        return payload
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+        raise HTTPException(status_code=500, detail="Gagal memeriksa akun admin")
 
     finally:
-        cursor.close()
-        connection.close()
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    if not admin:
+        raise HTTPException(status_code=401, detail="Akun admin tidak aktif")
+
+    return payload
+
+
+#====================================== Pelanggan ======================================
+# Pelanggan tidak login. Token dibuat saat reservasi, lalu disimpan di cookie browser.
+# Database hanya menyimpan HASH token. Token dicek di dalam stored procedure.
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
 
 def create_reservation_token():
-    token = secrets.token_urlsafe(32)
+    # 20 digit angka acak, contoh: 48203917562049183756
+    token = "".join(secrets.choice("0123456789") for _ in range(20))
+    return token, hash_token(token)
 
-    token_hash = hashlib.sha256(
-        token.encode()
-    ).hexdigest()
 
-    return token, token_hash
+def ambil_token_hash(request: Request, idReservasi: int) -> str:
+    # 1. cookie dari browser (otomatis), 2. header X-Reservation-Token (cadangan)
+    token = (
+        request.cookies.get(f"reservasi_{idReservasi}")
+        or request.headers.get("X-Reservation-Token")
+    )
 
-def verify_reservation_access(
-    idReservasi: int,
-    x_reservation_token: str = Header(...)
-):
-    token_hash = hashlib.sha256(
-        x_reservation_token.encode()
-    ).hexdigest()
+    if not token:
+        raise HTTPException(status_code=401, detail="Token reservasi tidak ditemukan")
 
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
-
-    try:
-        cursor.execute(
-            """
-            SELECT idAkses
-            FROM akses_reservasi
-            WHERE idReservasi = %s
-            AND token_hash = %s
-            AND expired_at > NOW()
-            AND dicabut = FALSE
-            """,
-            (idReservasi, token_hash)
-        )
-
-        akses = cursor.fetchone()
-
-        if not akses:
-            raise HTTPException(
-                status_code=403,
-                detail="Token tidak valid untuk reservasi ini"
-            )
-
-        return True
-
-    finally:
-        cursor.close()
-        connection.close()
+    return hash_token(token)
