@@ -7,7 +7,7 @@ from ..database import get_connection
 from ..Schema.customer import CustomerRequest
 from ..Schema.reservasi import ReservasiRequest
 from ..Schema.pesanan import PesananRequest
-from ..security import create_reservation_token, ambil_token_hash
+from ..security import create_reservation_token, ambil_token, ambil_token_hash, hash_token
 
 #====================================== Customer ======================================
 # Tambah Customer (email sudah ada -> pakai customer lama)
@@ -29,7 +29,6 @@ def tambah_customer(customer: CustomerRequest):
             ]
         )
 
-        # Mengambil hasil parameter OUT
         id_customer = hasil[3]
 
         return {
@@ -158,9 +157,10 @@ def buat_reservasi(reservasi: ReservasiRequest, response: Response):
         }
     }
 
-# Melihat reservasi sendiri (wajib token)
+# Melihat reservasi sendiri (wajib token) + tampilkan token
 def melihat_reservasi(idReservasi: int, request: Request):
-    token_hash = ambil_token_hash(request, idReservasi)
+    token = ambil_token(request, idReservasi)
+    token_hash = hash_token(token)
 
     connection = None
     cursor = None
@@ -174,6 +174,10 @@ def melihat_reservasi(idReservasi: int, request: Request):
         data = []
         for result in cursor.stored_results():
             data = result.fetchall()
+
+        # Tambahkan token ke data reservasi
+        for baris in data:
+            baris["reservation_token"] = token
 
         return {
             "status": "success",
@@ -327,7 +331,7 @@ def buat_pesanan(pesanan: PesananRequest, request: Request):
         if connection is not None and connection.is_connected():
             connection.close()
 
-# Melihat pesanan sendiri (wajib token)
+# Melihat pesanan sendiri (wajib token) + total keseluruhan
 def lihat_orderan_reservasi(idReservasi: int, request: Request):
     token_hash = ambil_token_hash(request, idReservasi)
 
@@ -344,10 +348,18 @@ def lihat_orderan_reservasi(idReservasi: int, request: Request):
         for result in cursor.stored_results():
             data = result.fetchall()
 
+        # Total keseluruhan (pesanan yang dibatalkan tidak dihitung)
+        total_pesanan = sum(
+            baris["subtotal"]
+            for baris in data
+            if baris["statusPemesanan"] != "cancelled"
+        )
+
         return {
             "status": "success",
             "message": "Data orderan reservasi berhasil ditampilkan",
-            "data": data
+            "data": data,
+            "total_pesanan": total_pesanan
         }
 
     except mysql.connector.Error as e:

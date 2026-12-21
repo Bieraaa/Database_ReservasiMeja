@@ -358,7 +358,7 @@ def lihat_menu_terlaris():
             connection.close()
 
 #====================================== Pesanan ======================================
-# Melihat Orderan
+# Melihat Orderan (dikelompokkan per reservasi + total pesanan)
 def lihat_orderan():
     connection = None
     cursor = None
@@ -369,14 +369,33 @@ def lihat_orderan():
 
         cursor.callproc("lihatOrderan")
 
-        data = []
+        rows = []
         for result in cursor.stored_results():
-            data = result.fetchall()
+            rows = result.fetchall()
+
+        # Kelompokkan pesanan per reservasi
+        per_reservasi = {}
+        for baris in rows:
+            id_reservasi = baris["idReservasi"]
+
+            if id_reservasi not in per_reservasi:
+                per_reservasi[id_reservasi] = {
+                    "idReservasi": id_reservasi,
+                    "namaCustomer": baris["namaCustomer"],
+                    "pesanan": [],
+                    "total_pesanan": 0
+                }
+
+            per_reservasi[id_reservasi]["pesanan"].append(baris)
+
+            # Pesanan yang dibatalkan tidak dihitung
+            if baris["statusPemesanan"] != "cancelled":
+                per_reservasi[id_reservasi]["total_pesanan"] += baris["subtotal"]
 
         return {
             "status": "success",
             "message": "Seluruh data orderan berhasil ditampilkan",
-            "data": data
+            "data": list(per_reservasi.values())
         }
 
     except mysql.connector.Error as e:
@@ -424,7 +443,8 @@ def buat_tagihan(tagihan: BuatTagihanRequest):
             connection.close()
 
 # Proses Pembayaran
-def proses_pembayaran(idPembayaran: int, data: ProsesPembayaranRequest):
+# Proses Pembayaran (berdasarkan idReservasi)
+def proses_pembayaran(idReservasi: int, data: ProsesPembayaranRequest):
     connection = None
     cursor = None
 
@@ -432,13 +452,13 @@ def proses_pembayaran(idPembayaran: int, data: ProsesPembayaranRequest):
         connection = get_connection("admin")
         cursor = connection.cursor()
 
-        cursor.callproc("prosesPembayaran", [idPembayaran, data.nominalTerverifikasi])
+        cursor.callproc("prosesPembayaran", [idReservasi, data.nominalTerverifikasi])
 
         return {
             "status": "success",
             "message": "Pembayaran berhasil diverifikasi",
             "data": {
-                "idPembayaran": idPembayaran,
+                "idReservasi": idReservasi,
                 "nominalTerverifikasi": data.nominalTerverifikasi
             }
         }

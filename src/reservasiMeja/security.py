@@ -109,3 +109,21 @@ def ambil_token_hash(request: Request, idReservasi: int) -> str:
         raise HTTPException(status_code=401, detail="Token reservasi tidak ditemukan")
 
     return hash_token(token)
+
+#====
+
+def ambil_token(request: Request, idReservasi: int) -> str:
+    # 1. cookie dari browser (otomatis), 2. header X-Reservation-Token (cadangan)
+    token = (
+        request.cookies.get(f"reservasi_{idReservasi}")
+        or request.headers.get("X-Reservation-Token")
+    )
+
+    if not token:
+        raise HTTPException(status_code=401, detail="Token reservasi tidak ditemukan")
+
+    return token
+
+
+def ambil_token_hash(request: Request, idReservasi: int) -> str:
+    return hash_token(ambil_token(request, idReservasi))

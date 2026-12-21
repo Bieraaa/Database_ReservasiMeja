@@ -66,7 +66,7 @@ app.get("/lihatOrderan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_or
 
 # 6. Pembayaran
 app.post("/buatTagihan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.buat_tagihan)
-app.put("/prosesPembayaran/{idPembayaran}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.proses_pembayaran)
+app.put("/prosesPembayaran/{idReservasi}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.proses_pembayaran)
 app.get("/melihatSemuaPembayaran", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.melihat_semua_pembayaran)
 
 #====================================== PELANGGAN ======================================
