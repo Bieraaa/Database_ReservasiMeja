@@ -63,6 +63,7 @@ app.get("/lihatMenuTerlaris", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lih
 
 # 5. Pesanan
 app.get("/lihatOrderan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.lihat_orderan)
+app.put("/updateStatusPesanan/{idorderDetail}", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.update_status_pesanan)
 
 # 6. Pembayaran
 app.post("/buatTagihan", tags=["Admin"], dependencies=ADMIN_ONLY)(admin.buat_tagihan)

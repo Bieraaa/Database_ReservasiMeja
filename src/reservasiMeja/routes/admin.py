@@ -6,6 +6,7 @@ from ..Schema.menu import MenuRequest, UpdateMenuRequest
 from ..Schema.reservasi import UpdateStatusReservasiRequest
 from ..Schema.meja import MejaRequest, UpdateStatusRequest
 from ..Schema.pembayaran import ProsesPembayaranRequest, BuatTagihanRequest
+from ..Schema.pesanan import UpdateStatusPesananRequest
 from ..Schema.auth import AdminLoginRequest
 from ..security import verify_password, create_admin_token
 
@@ -408,6 +409,42 @@ def lihat_orderan():
         if connection is not None and connection.is_connected():
             connection.close()
 
+# Update Status Pesanan (preparing -> served / cancelled)
+def update_status_pesanan(idorderDetail: int, data: UpdateStatusPesananRequest):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection("admin")
+        cursor = connection.cursor()
+
+        cursor.callproc("updateStatusPesanan", [idorderDetail, data.statusBaru])
+
+        return {
+            "status": "success",
+            "message": f"Status pesanan berhasil diubah menjadi {data.statusBaru}",
+            "data": {
+                "idorderDetail": idorderDetail,
+                "statusPemesanan": data.statusBaru
+            }
+        }
+
+    except mysql.connector.Error as e:
+        print("ERROR DATABASE:", e)
+
+        if e.sqlstate == "45000":
+            if "tidak ditemukan" in str(e.msg):
+                raise HTTPException(status_code=404, detail=str(e.msg))
+            raise HTTPException(status_code=400, detail=str(e.msg))
+
+        raise HTTPException(status_code=500, detail="Gagal mengubah status pesanan")
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+            
 #====================================== Pembayaran ======================================
 # Buat Tagihan
 def buat_tagihan(tagihan: BuatTagihanRequest):
